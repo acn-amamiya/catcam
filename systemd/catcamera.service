@@ -1,0 +1,15 @@
+[Unit]
+Description=Cat Camera (MJPEG server)
+After=network.target local-fs.target
+Requires=local-fs.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/cat_project
+ExecStart=/usr/bin/python3 /home/pi/cat_project/scripts/catcamera.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

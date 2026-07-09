@@ -1,0 +1,15 @@
+[Unit]
+Description=Cat Collect Viewer Web App
+After=network.target local-fs.target
+Requires=local-fs.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/cat_project
+ExecStart=/home/pi/cat_project/.venv/bin/python /home/pi/cat_project/scripts/collect_viewer.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

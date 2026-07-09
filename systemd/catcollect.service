@@ -1,0 +1,15 @@
+[Unit]
+Description=Cat Image Collector
+After=catcamera.service
+Requires=catcamera.service
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/cat_project
+ExecStart=/home/pi/cat_project/.venv/bin/python /home/pi/cat_project/scripts/collect.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

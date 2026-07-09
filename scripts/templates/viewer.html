@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cat Collect Viewer</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f0f; --surface: #1a1a1a; --border: #2a2a2a;
+    --accent: #bebee3;
+    --cat1: #c8633a; --cat2: #7eb8c9; --other: #6b6b6b; --unsure: #c9a84c;
+    --danger: #c0392b;
+    --text: #e8e8e8; --muted: #666;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; min-height: 100vh; }
+
+  header { padding: 24px 32px 0; border-bottom: 1px solid var(--border); display: flex; align-items: flex-end; gap: 32px; flex-wrap: wrap; }
+  header h1 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.6rem; letter-spacing: -0.03em; padding-bottom: 20px; }
+  header h1 span { color: var(--accent); }
+  .header-actions { margin-left: auto; padding-bottom: 16px; }
+  .btn { padding: 8px 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 0.78rem; border-radius: 6px; cursor: pointer; text-decoration: none; display: inline-block; }
+  .btn:hover { background: #2a2a2a; }
+  .btn.accent { border-color: var(--accent); color: var(--accent); }
+
+  .tabs { display: flex; gap: 0; }
+  .tab { padding: 10px 20px; cursor: pointer; font-family: inherit; font-size: 0.78rem; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: transparent; color: var(--muted); transition: all 0.15s; position: relative; top: 1px; }
+  .tab:hover { color: var(--text); }
+  .tab.active { background: var(--surface); border-color: var(--border); color: var(--text); }
+  .tab .badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 10px; font-size: 0.7rem; background: var(--border); }
+  .tab[data-cat="cat1"]    .badge { background: var(--cat1);   color: #fff; }
+  .tab[data-cat="cat2"]    .badge { background: var(--cat2);   color: #111; }
+  .tab[data-cat="unsure"]  .badge { background: var(--unsure); color: #111; }
+  .tab[data-cat="unknown"] .badge { background: var(--accent); color: #111; }
+
+  main { padding: 24px 32px; }
+
+  .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+  .toolbar-group { display: flex; gap: 6px; align-items: center; }
+  .toolbar-group .label { font-size: 0.72rem; color: var(--muted); margin-right: 4px; }
+  .filter-btn { padding: 5px 12px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-family: inherit; font-size: 0.72rem; border-radius: 4px; cursor: pointer; }
+  .filter-btn.active { background: var(--accent); color: #111; border-color: var(--accent); }
+  .action-btn { padding: 6px 14px; border: 1px solid var(--border); background: transparent; color: var(--text); font-family: inherit; font-size: 0.72rem; border-radius: 4px; cursor: pointer; }
+  .action-btn:hover:not(:disabled) { background: #2a2a2a; }
+  .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .action-btn.move[data-to="cat1"]:hover:not(:disabled)    { border-color: var(--cat1);    color: var(--cat1); }
+  .action-btn.move[data-to="cat2"]:hover:not(:disabled)    { border-color: var(--cat2);    color: var(--cat2); }
+  .action-btn.move[data-to="other"]:hover:not(:disabled)   { border-color: var(--other);   color: var(--other); }
+  .action-btn.move[data-to="unsure"]:hover:not(:disabled)  { border-color: var(--unsure);  color: var(--unsure); }
+  .action-btn.move[data-to="unknown"]:hover:not(:disabled) { border-color: var(--accent);  color: var(--accent); }
+  .action-btn.delete:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+  .stats { color: var(--muted); font-size: 0.72rem; margin-left: auto; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; transition: border-color 0.15s; position: relative; }
+  .card:hover { border-color: #444; }
+  .card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .card.gone { opacity: 0.25; pointer-events: none; }
+  .card-checkbox { position: absolute; top: 8px; left: 8px; z-index: 10; width: 32px; height: 32px; cursor: pointer; }
+  .images { display: grid; grid-template-columns: 2fr 1fr; gap: 4px; padding: 4px; background: #000; }
+  .img-wrap { position: relative; background: #111; }
+  .img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+  .img-wrap.train { aspect-ratio: 1; }
+  .img-wrap.preview { aspect-ratio: 4/3; }
+  .img-label { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.7); color: #fff; font-size: 0.6rem; padding: 2px 6px; border-radius: 3px; pointer-events: none; }
+  .img-missing { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 0.7rem; height: 100%; }
+  .card-body { padding: 8px; font-size: 0.7rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .empty { text-align: center; padding: 80px 0; color: var(--muted); font-size: 0.9rem; }
+
+  #toast { position: fixed; bottom: 24px; right: 24px; padding: 10px 18px; background: #222; border: 1px solid #444; border-radius: 6px; font-size: 0.8rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 100; }
+  #toast.show { opacity: 1; }
+
+  #modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; }
+  #modal.show { display: flex; }
+  #modal img { max-width: 90vw; max-height: 85vh; border-radius: 8px; }
+  #modal-close { position: absolute; top: 20px; right: 28px; font-size: 2rem; cursor: pointer; color: #aaa; background: none; border: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎞️ Collect <span>Viewer</span></h1>
+  <nav class="tabs">
+    {% for cat in categories %}
+    <a class="tab {% if cat == current_cat %}active{% endif %}" data-cat="{{ cat }}"
+       href="/?cat={{ cat }}{% if filter_type != 'all' %}&filter={{ filter_type }}{% endif %}">
+      {{ labels[cat] }}
+      <span class="badge">{{ counts[cat] }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+  <div class="header-actions">
+    <a class="btn accent" href="{{ camera_url }}" target="_blank">📷 Live Preview</a>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <span class="label">Select:</span>
+      <button class="action-btn" onclick="selectAll(true)">All</button>
+      <button class="action-btn" onclick="selectAll(false)">None</button>
+      <span class="stats" id="selection-count" style="margin-left:8px">0 selected</span>
+    </div>
+    <div class="toolbar-group">
+      <span class="label">Filter:</span>
+      <a class="filter-btn {% if filter_type == 'all' %}active{% endif %}" href="/?cat={{ current_cat }}&filter=all">All</a>
+      <a class="filter-btn {% if filter_type == 'motion' %}active{% endif %}" href="/?cat={{ current_cat }}&filter=motion">Motion</a>
+      <a class="filter-btn {% if filter_type == 'periodic' %}active{% endif %}" href="/?cat={{ current_cat }}&filter=periodic">Periodic</a>
+    </div>
+    <div class="toolbar-group">
+      <span class="label">Move to:</span>
+      {% for cat in categories %}
+        {% if cat != current_cat %}
+        <button class="action-btn move" data-to="{{ cat }}" onclick="bulkMove('{{ cat }}')" disabled>{{ labels[cat] }}</button>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <div class="toolbar-group">
+      <button class="action-btn delete" onclick="bulkDelete()" disabled>Delete</button>
+    </div>
+    <span class="stats">{{ items|length }} total</span>
+  </div>
+
+  <div class="grid" id="grid">
+    {% if items %}
+      {% for item in items %}
+      <div class="card" id="card-{{ item.name }}" data-file="{{ item.name }}">
+        <input type="checkbox" class="card-checkbox" onchange="onCheckboxChange(this)">
+        <div class="images">
+          <div class="img-wrap preview">
+            {% if item.has_preview %}
+              <img src="/preview/{{ current_cat }}/{{ item.name }}" onclick="openModal('/preview/{{ current_cat }}/{{ item.name }}')">
+              <span class="img-label">preview</span>
+            {% else %}
+              <div class="img-missing">no preview</div>
+            {% endif %}
+          </div>
+          <div class="img-wrap train">
+            {% if item.has_train %}
+              <img src="/train/{{ current_cat }}/{{ item.name }}" onclick="openModal('/train/{{ current_cat }}/{{ item.name }}')">
+              <span class="img-label">train</span>
+            {% else %}
+              <div class="img-missing">no train</div>
+            {% endif %}
+          </div>
+        </div>
+        <div class="card-body" title="{{ item.name }}">{{ item.name }}</div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty" style="grid-column:1/-1">画像がありません</div>
+    {% endif %}
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<div id="modal">
+  <button id="modal-close" onclick="closeModal()">×</button>
+  <img id="modal-img" src="" alt="">
+</div>
+
+<script>
+  const CURRENT_CAT = '{{ current_cat }}';
+
+  function getSelected() {
+    return Array.from(document.querySelectorAll('.card-checkbox:checked'))
+      .map(cb => cb.closest('.card').dataset.file);
+  }
+
+  function updateActionState() {
+    const n = getSelected().length;
+    document.getElementById('selection-count').textContent = n + ' selected';
+    const disabled = n === 0;
+    document.querySelectorAll('.action-btn.move, .action-btn.delete').forEach(b => b.disabled = disabled);
+  }
+
+  function onCheckboxChange(cb) {
+    cb.closest('.card').classList.toggle('selected', cb.checked);
+    updateActionState();
+  }
+
+  function selectAll(state) {
+    document.querySelectorAll('.card:not(.gone) .card-checkbox').forEach(cb => {
+      cb.checked = state;
+      cb.closest('.card').classList.toggle('selected', state);
+    });
+    updateActionState();
+  }
+
+  async function bulkDelete() {
+    const files = getSelected();
+    if (files.length === 0) return;
+    if (!confirm(`Delete ${files.length} image(s)?`)) return;
+    try {
+      const res = await fetch('/bulk-delete', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({category: CURRENT_CAT, filenames: files})
+      });
+      const data = await res.json();
+      if (data.ok) {
+        files.forEach(f => {
+          const card = document.getElementById('card-' + f);
+          if (card) {
+            card.classList.add('gone');
+            card.querySelector('.card-checkbox').checked = false;
+            card.classList.remove('selected');
+          }
+        });
+        showToast(`Deleted ${data.deleted} image(s)`);
+        updateActionState();
+      } else {
+        showToast('Error: ' + data.error, true);
+      }
+    } catch(e) {
+      showToast('Network error', true);
+    }
+  }
+
+  async function bulkMove(toCat) {
+    const files = getSelected();
+    if (files.length === 0) return;
+    try {
+      const res = await fetch('/bulk-move', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({from: CURRENT_CAT, to: toCat, filenames: files})
+      });
+      const data = await res.json();
+      if (data.ok) {
+        files.forEach(f => {
+          const card = document.getElementById('card-' + f);
+          if (card) {
+            card.classList.add('gone');
+            card.querySelector('.card-checkbox').checked = false;
+            card.classList.remove('selected');
+          }
+        });
+        showToast(`Moved ${data.moved} image(s) to ${toCat}`);
+        updateActionState();
+      } else {
+        showToast('Error: ' + data.error, true);
+      }
+    } catch(e) {
+      showToast('Network error', true);
+    }
+  }
+
+  function showToast(msg, isErr = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.borderColor = isErr ? '#c0392b' : '#444';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function openModal(src) {
+    document.getElementById('modal-img').src = src;
+    document.getElementById('modal').classList.add('show');
+  }
+  function closeModal() {
+    document.getElementById('modal').classList.remove('show');
+  }
+  document.getElementById('modal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+</script>
+</body>
+</html>
